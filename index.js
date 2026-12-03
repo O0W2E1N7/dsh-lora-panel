@@ -567,9 +567,8 @@ function coverPayload(target, meta) {
 }
 
 /**
- * The covers route. Without `file` it answers from the cache only, so the
- * panel paints immediately and asks for each missing version separately; with
- * `file=<name>` it fetches that one version and answers with its samples.
+ * The covers route serves cached samples immediately and queues missing or
+ * expired lists. With `fetch=1`, it refreshes the requested entries as needed.
  */
 async function serveCovers(req, res, peer) {
   if (!admit(req, res, peer)) return;
@@ -595,13 +594,8 @@ async function serveCovers(req, res, peer) {
         allowFetch === true
           ? await limiter(() => coverMetaFor(target.versionId, true))
           : await coverMetaFor(target.versionId, false);
-      if (meta === null) {
-        pending.push(target.file);
-        return;
-      }
-      const payload = coverPayload(target, meta);
-      if (payload.images.length === 0 && payload.error === '') pending.push(target.file);
-      items[target.file] = payload;
+      if (!allowFetch && !coverMetaFresh(meta)) pending.push(target.file);
+      if (meta !== null) items[target.file] = coverPayload(target, meta);
     }),
   );
 
